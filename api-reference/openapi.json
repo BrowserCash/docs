@@ -245,6 +245,1297 @@
             "cancel_at_period_end": false
           }
         }
+      },
+      "Money": {
+        "type": "object",
+        "properties": {
+          "cents": {
+            "type": "number",
+            "description": "Amount in US cents. Bandwidth is charged per MB, so this can hold fractions of a cent."
+          },
+          "dollars": {
+            "type": "number",
+            "description": "The same amount in US dollars (cents / 100)."
+          }
+        },
+        "required": [
+          "cents",
+          "dollars"
+        ],
+        "description": "Monthly credit left this period. Spent first; it expires at the reset and does not roll over."
+      },
+      "Balance": {
+        "type": "object",
+        "properties": {
+          "plan": {
+            "type": "object",
+            "properties": {
+              "name": {
+                "type": "string",
+                "description": "Plan name.",
+                "example": "Advanced"
+              }
+            },
+            "required": [
+              "name"
+            ]
+          },
+          "status": {
+            "type": "string",
+            "description": "Account status: `active`, `trialing`, `past_due` or `canceled`.",
+            "example": "active"
+          },
+          "monthlyCredit": {
+            "type": "object",
+            "nullable": true,
+            "properties": {
+              "remaining": {
+                "$ref": "#/components/schemas/Money"
+              },
+              "granted": {
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/Money"
+                  },
+                  {
+                    "nullable": true,
+                    "description": "Monthly credit granted this period, or null when billing did not report it."
+                  }
+                ]
+              },
+              "resetsAt": {
+                "type": "string",
+                "nullable": true,
+                "description": "When the monthly credit resets to the granted amount (ISO 8601), or null when unknown."
+              }
+            },
+            "required": [
+              "remaining",
+              "granted",
+              "resetsAt"
+            ],
+            "description": "The plan's monthly dollar credit; null for a plan that does not include one."
+          },
+          "purchasedCredit": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/Money"
+              },
+              {
+                "description": "Credit bought as top-ups. Spent after the monthly credit; never expires."
+              }
+            ]
+          },
+          "preservedCredit": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/Money"
+              },
+              {
+                "description": "Credit carried over from earlier billing. Spent after purchased credit; never expires."
+              }
+            ]
+          },
+          "totalSpendable": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/Money"
+              },
+              {
+                "description": "Monthly credit remaining plus purchased and preserved credit."
+              }
+            ]
+          },
+          "limits": {
+            "type": "object",
+            "properties": {
+              "concurrentBrowsers": {
+                "type": "integer",
+                "minimum": 0,
+                "description": "Browser sessions that may run at the same time."
+              },
+              "maxSessionSeconds": {
+                "type": "integer",
+                "minimum": 0,
+                "description": "Longest a single session may run, in seconds."
+              }
+            },
+            "required": [
+              "concurrentBrowsers",
+              "maxSessionSeconds"
+            ]
+          }
+        },
+        "required": [
+          "plan",
+          "status",
+          "monthlyCredit",
+          "purchasedCredit",
+          "preservedCredit",
+          "totalSpendable",
+          "limits"
+        ],
+        "example": {
+          "plan": {
+            "name": "Advanced"
+          },
+          "status": "active",
+          "monthlyCredit": {
+            "remaining": {
+              "cents": 3125.5,
+              "dollars": 31.255
+            },
+            "granted": {
+              "cents": 4900,
+              "dollars": 49
+            },
+            "resetsAt": "2026-12-14T09:20:08.000Z"
+          },
+          "purchasedCredit": {
+            "cents": 2500,
+            "dollars": 25
+          },
+          "preservedCredit": {
+            "cents": 0,
+            "dollars": 0
+          },
+          "totalSpendable": {
+            "cents": 5625.5,
+            "dollars": 56.255
+          },
+          "limits": {
+            "concurrentBrowsers": 20,
+            "maxSessionSeconds": 3600
+          }
+        }
+      },
+      "BillingError": {
+        "type": "object",
+        "properties": {
+          "error": {
+            "type": "string",
+            "description": "Error message"
+          },
+          "code": {
+            "type": "string",
+            "description": "Machine-readable error code"
+          }
+        },
+        "required": [
+          "error"
+        ]
+      },
+      "SessionCost": {
+        "type": "object",
+        "properties": {
+          "sessionId": {
+            "type": "string",
+            "description": "The session id: an opaque string; do not validate its format."
+          },
+          "orgId": {
+            "type": "string",
+            "description": "Your workspace (organization) ID."
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "settled",
+              "pending",
+              "held",
+              "written_off"
+            ],
+            "description": "`settled`: charged. `pending`: received by billing and not priced yet. `held`: chargeable usage that has not been deducted yet and is under review. `written_off`: Driver decided not to charge it; nothing is owed."
+          },
+          "statusDetail": {
+            "type": "string",
+            "description": "What the status means for this session's figures."
+          },
+          "billedAt": {
+            "type": "string",
+            "nullable": true,
+            "description": "When billing recorded the session (ISO 8601), or null for sessions billed before times were recorded."
+          },
+          "browserSeconds": {
+            "type": "number",
+            "nullable": true,
+            "minimum": 0,
+            "description": "How long the browser ran, as billed."
+          },
+          "network": {
+            "type": "string",
+            "enum": [
+              "byop",
+              "driver",
+              "third_party"
+            ],
+            "description": "Which network carried the session's traffic."
+          },
+          "charged": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/Money"
+              },
+              {
+                "nullable": true,
+                "description": "Total cost of the session at the plan's rates, including the part monthly credit covered. Null when pending, written off, or not recorded."
+              }
+            ]
+          },
+          "paidFrom": {
+            "type": "object",
+            "properties": {
+              "monthlyCredit": {
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/Money"
+                  },
+                  {
+                    "nullable": true,
+                    "description": "Covered by the plan's monthly included credit."
+                  }
+                ]
+              },
+              "purchasedCredit": {
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/Money"
+                  },
+                  {
+                    "nullable": true,
+                    "description": "Deducted from purchased credit."
+                  }
+                ]
+              },
+              "preservedCredit": {
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/Money"
+                  },
+                  {
+                    "nullable": true,
+                    "description": "Deducted from preserved credit."
+                  }
+                ]
+              }
+            },
+            "required": [
+              "monthlyCredit",
+              "purchasedCredit",
+              "preservedCredit"
+            ],
+            "description": "Where the charge was paid from. Null figures are not known: the session is pending or held, or billing did not record that part."
+          },
+          "deductedFromCredit": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/Money"
+              },
+              {
+                "nullable": true,
+                "description": "Purchased plus preserved credit taken by this session, the figure the dashboard shows as \"Deducted from credits\"."
+              }
+            ]
+          },
+          "categories": {
+            "type": "object",
+            "properties": {
+              "byopBandwidth": {
+                "type": "object",
+                "properties": {
+                  "quantity": {
+                    "type": "number",
+                    "nullable": true,
+                    "minimum": 0,
+                    "description": "Amount used in `unit`; 0 for a category the session did not use."
+                  },
+                  "unit": {
+                    "type": "string",
+                    "enum": [
+                      "MB",
+                      "hours"
+                    ]
+                  },
+                  "rate": {
+                    "type": "object",
+                    "nullable": true,
+                    "properties": {
+                      "cents": {
+                        "type": "number",
+                        "minimum": 0
+                      },
+                      "dollars": {
+                        "type": "number",
+                        "minimum": 0
+                      },
+                      "per": {
+                        "type": "object",
+                        "properties": {
+                          "quantity": {
+                            "type": "number",
+                            "minimum": 0,
+                            "exclusiveMinimum": true
+                          },
+                          "unit": {
+                            "type": "string",
+                            "enum": [
+                              "MB",
+                              "hours"
+                            ]
+                          }
+                        },
+                        "required": [
+                          "quantity",
+                          "unit"
+                        ]
+                      }
+                    },
+                    "required": [
+                      "cents",
+                      "dollars",
+                      "per"
+                    ],
+                    "description": "Rate billing applied, for example 500 cents per 1,024 MB. Null when the category was not billed for this session or the rate was not recorded."
+                  },
+                  "charged": {
+                    "allOf": [
+                      {
+                        "$ref": "#/components/schemas/Money"
+                      },
+                      {
+                        "nullable": true,
+                        "description": "What this category cost at that rate, or null when not known."
+                      }
+                    ]
+                  },
+                  "paidFrom": {
+                    "type": "object",
+                    "properties": {
+                      "monthlyCredit": {
+                        "allOf": [
+                          {
+                            "$ref": "#/components/schemas/Money"
+                          },
+                          {
+                            "nullable": true,
+                            "description": "Covered by the plan's monthly included credit."
+                          }
+                        ]
+                      },
+                      "purchasedCredit": {
+                        "allOf": [
+                          {
+                            "$ref": "#/components/schemas/Money"
+                          },
+                          {
+                            "nullable": true,
+                            "description": "Deducted from purchased credit."
+                          }
+                        ]
+                      },
+                      "preservedCredit": {
+                        "allOf": [
+                          {
+                            "$ref": "#/components/schemas/Money"
+                          },
+                          {
+                            "nullable": true,
+                            "description": "Deducted from preserved credit."
+                          }
+                        ]
+                      }
+                    },
+                    "required": [
+                      "monthlyCredit",
+                      "purchasedCredit",
+                      "preservedCredit"
+                    ],
+                    "description": "Where the charge was paid from. Null figures are not known: the session is pending or held, or billing did not record that part."
+                  }
+                },
+                "required": [
+                  "quantity",
+                  "unit",
+                  "rate",
+                  "charged",
+                  "paidFrom"
+                ],
+                "description": "Bandwidth through your own proxy."
+              },
+              "driverNetworkBandwidth": {
+                "type": "object",
+                "properties": {
+                  "quantity": {
+                    "type": "number",
+                    "nullable": true,
+                    "minimum": 0,
+                    "description": "Amount used in `unit`; 0 for a category the session did not use."
+                  },
+                  "unit": {
+                    "type": "string",
+                    "enum": [
+                      "MB",
+                      "hours"
+                    ]
+                  },
+                  "rate": {
+                    "type": "object",
+                    "nullable": true,
+                    "properties": {
+                      "cents": {
+                        "type": "number",
+                        "minimum": 0
+                      },
+                      "dollars": {
+                        "type": "number",
+                        "minimum": 0
+                      },
+                      "per": {
+                        "type": "object",
+                        "properties": {
+                          "quantity": {
+                            "type": "number",
+                            "minimum": 0,
+                            "exclusiveMinimum": true
+                          },
+                          "unit": {
+                            "type": "string",
+                            "enum": [
+                              "MB",
+                              "hours"
+                            ]
+                          }
+                        },
+                        "required": [
+                          "quantity",
+                          "unit"
+                        ]
+                      }
+                    },
+                    "required": [
+                      "cents",
+                      "dollars",
+                      "per"
+                    ],
+                    "description": "Rate billing applied, for example 500 cents per 1,024 MB. Null when the category was not billed for this session or the rate was not recorded."
+                  },
+                  "charged": {
+                    "allOf": [
+                      {
+                        "$ref": "#/components/schemas/Money"
+                      },
+                      {
+                        "nullable": true,
+                        "description": "What this category cost at that rate, or null when not known."
+                      }
+                    ]
+                  },
+                  "paidFrom": {
+                    "type": "object",
+                    "properties": {
+                      "monthlyCredit": {
+                        "allOf": [
+                          {
+                            "$ref": "#/components/schemas/Money"
+                          },
+                          {
+                            "nullable": true,
+                            "description": "Covered by the plan's monthly included credit."
+                          }
+                        ]
+                      },
+                      "purchasedCredit": {
+                        "allOf": [
+                          {
+                            "$ref": "#/components/schemas/Money"
+                          },
+                          {
+                            "nullable": true,
+                            "description": "Deducted from purchased credit."
+                          }
+                        ]
+                      },
+                      "preservedCredit": {
+                        "allOf": [
+                          {
+                            "$ref": "#/components/schemas/Money"
+                          },
+                          {
+                            "nullable": true,
+                            "description": "Deducted from preserved credit."
+                          }
+                        ]
+                      }
+                    },
+                    "required": [
+                      "monthlyCredit",
+                      "purchasedCredit",
+                      "preservedCredit"
+                    ],
+                    "description": "Where the charge was paid from. Null figures are not known: the session is pending or held, or billing did not record that part."
+                  }
+                },
+                "required": [
+                  "quantity",
+                  "unit",
+                  "rate",
+                  "charged",
+                  "paidFrom"
+                ],
+                "description": "Bandwidth through the Driver network."
+              },
+              "thirdPartyBandwidth": {
+                "type": "object",
+                "properties": {
+                  "quantity": {
+                    "type": "number",
+                    "nullable": true,
+                    "minimum": 0,
+                    "description": "Amount used in `unit`; 0 for a category the session did not use."
+                  },
+                  "unit": {
+                    "type": "string",
+                    "enum": [
+                      "MB",
+                      "hours"
+                    ]
+                  },
+                  "rate": {
+                    "type": "object",
+                    "nullable": true,
+                    "properties": {
+                      "cents": {
+                        "type": "number",
+                        "minimum": 0
+                      },
+                      "dollars": {
+                        "type": "number",
+                        "minimum": 0
+                      },
+                      "per": {
+                        "type": "object",
+                        "properties": {
+                          "quantity": {
+                            "type": "number",
+                            "minimum": 0,
+                            "exclusiveMinimum": true
+                          },
+                          "unit": {
+                            "type": "string",
+                            "enum": [
+                              "MB",
+                              "hours"
+                            ]
+                          }
+                        },
+                        "required": [
+                          "quantity",
+                          "unit"
+                        ]
+                      }
+                    },
+                    "required": [
+                      "cents",
+                      "dollars",
+                      "per"
+                    ],
+                    "description": "Rate billing applied, for example 500 cents per 1,024 MB. Null when the category was not billed for this session or the rate was not recorded."
+                  },
+                  "charged": {
+                    "allOf": [
+                      {
+                        "$ref": "#/components/schemas/Money"
+                      },
+                      {
+                        "nullable": true,
+                        "description": "What this category cost at that rate, or null when not known."
+                      }
+                    ]
+                  },
+                  "paidFrom": {
+                    "type": "object",
+                    "properties": {
+                      "monthlyCredit": {
+                        "allOf": [
+                          {
+                            "$ref": "#/components/schemas/Money"
+                          },
+                          {
+                            "nullable": true,
+                            "description": "Covered by the plan's monthly included credit."
+                          }
+                        ]
+                      },
+                      "purchasedCredit": {
+                        "allOf": [
+                          {
+                            "$ref": "#/components/schemas/Money"
+                          },
+                          {
+                            "nullable": true,
+                            "description": "Deducted from purchased credit."
+                          }
+                        ]
+                      },
+                      "preservedCredit": {
+                        "allOf": [
+                          {
+                            "$ref": "#/components/schemas/Money"
+                          },
+                          {
+                            "nullable": true,
+                            "description": "Deducted from preserved credit."
+                          }
+                        ]
+                      }
+                    },
+                    "required": [
+                      "monthlyCredit",
+                      "purchasedCredit",
+                      "preservedCredit"
+                    ],
+                    "description": "Where the charge was paid from. Null figures are not known: the session is pending or held, or billing did not record that part."
+                  }
+                },
+                "required": [
+                  "quantity",
+                  "unit",
+                  "rate",
+                  "charged",
+                  "paidFrom"
+                ],
+                "description": "Bandwidth through third-party networks."
+              },
+              "platformFeeBandwidth": {
+                "type": "object",
+                "properties": {
+                  "quantity": {
+                    "type": "number",
+                    "nullable": true,
+                    "minimum": 0,
+                    "description": "Amount used in `unit`; 0 for a category the session did not use."
+                  },
+                  "unit": {
+                    "type": "string",
+                    "enum": [
+                      "MB",
+                      "hours"
+                    ]
+                  },
+                  "rate": {
+                    "type": "object",
+                    "nullable": true,
+                    "properties": {
+                      "cents": {
+                        "type": "number",
+                        "minimum": 0
+                      },
+                      "dollars": {
+                        "type": "number",
+                        "minimum": 0
+                      },
+                      "per": {
+                        "type": "object",
+                        "properties": {
+                          "quantity": {
+                            "type": "number",
+                            "minimum": 0,
+                            "exclusiveMinimum": true
+                          },
+                          "unit": {
+                            "type": "string",
+                            "enum": [
+                              "MB",
+                              "hours"
+                            ]
+                          }
+                        },
+                        "required": [
+                          "quantity",
+                          "unit"
+                        ]
+                      }
+                    },
+                    "required": [
+                      "cents",
+                      "dollars",
+                      "per"
+                    ],
+                    "description": "Rate billing applied, for example 500 cents per 1,024 MB. Null when the category was not billed for this session or the rate was not recorded."
+                  },
+                  "charged": {
+                    "allOf": [
+                      {
+                        "$ref": "#/components/schemas/Money"
+                      },
+                      {
+                        "nullable": true,
+                        "description": "What this category cost at that rate, or null when not known."
+                      }
+                    ]
+                  },
+                  "paidFrom": {
+                    "type": "object",
+                    "properties": {
+                      "monthlyCredit": {
+                        "allOf": [
+                          {
+                            "$ref": "#/components/schemas/Money"
+                          },
+                          {
+                            "nullable": true,
+                            "description": "Covered by the plan's monthly included credit."
+                          }
+                        ]
+                      },
+                      "purchasedCredit": {
+                        "allOf": [
+                          {
+                            "$ref": "#/components/schemas/Money"
+                          },
+                          {
+                            "nullable": true,
+                            "description": "Deducted from purchased credit."
+                          }
+                        ]
+                      },
+                      "preservedCredit": {
+                        "allOf": [
+                          {
+                            "$ref": "#/components/schemas/Money"
+                          },
+                          {
+                            "nullable": true,
+                            "description": "Deducted from preserved credit."
+                          }
+                        ]
+                      }
+                    },
+                    "required": [
+                      "monthlyCredit",
+                      "purchasedCredit",
+                      "preservedCredit"
+                    ],
+                    "description": "Where the charge was paid from. Null figures are not known: the session is pending or held, or billing did not record that part."
+                  }
+                },
+                "required": [
+                  "quantity",
+                  "unit",
+                  "rate",
+                  "charged",
+                  "paidFrom"
+                ],
+                "description": "The platform fee, charged on all of the session's bandwidth."
+              },
+              "browserHours": {
+                "type": "object",
+                "properties": {
+                  "quantity": {
+                    "type": "number",
+                    "nullable": true,
+                    "minimum": 0,
+                    "description": "Amount used in `unit`; 0 for a category the session did not use."
+                  },
+                  "unit": {
+                    "type": "string",
+                    "enum": [
+                      "MB",
+                      "hours"
+                    ]
+                  },
+                  "rate": {
+                    "type": "object",
+                    "nullable": true,
+                    "properties": {
+                      "cents": {
+                        "type": "number",
+                        "minimum": 0
+                      },
+                      "dollars": {
+                        "type": "number",
+                        "minimum": 0
+                      },
+                      "per": {
+                        "type": "object",
+                        "properties": {
+                          "quantity": {
+                            "type": "number",
+                            "minimum": 0,
+                            "exclusiveMinimum": true
+                          },
+                          "unit": {
+                            "type": "string",
+                            "enum": [
+                              "MB",
+                              "hours"
+                            ]
+                          }
+                        },
+                        "required": [
+                          "quantity",
+                          "unit"
+                        ]
+                      }
+                    },
+                    "required": [
+                      "cents",
+                      "dollars",
+                      "per"
+                    ],
+                    "description": "Rate billing applied, for example 500 cents per 1,024 MB. Null when the category was not billed for this session or the rate was not recorded."
+                  },
+                  "charged": {
+                    "allOf": [
+                      {
+                        "$ref": "#/components/schemas/Money"
+                      },
+                      {
+                        "nullable": true,
+                        "description": "What this category cost at that rate, or null when not known."
+                      }
+                    ]
+                  },
+                  "paidFrom": {
+                    "type": "object",
+                    "properties": {
+                      "monthlyCredit": {
+                        "allOf": [
+                          {
+                            "$ref": "#/components/schemas/Money"
+                          },
+                          {
+                            "nullable": true,
+                            "description": "Covered by the plan's monthly included credit."
+                          }
+                        ]
+                      },
+                      "purchasedCredit": {
+                        "allOf": [
+                          {
+                            "$ref": "#/components/schemas/Money"
+                          },
+                          {
+                            "nullable": true,
+                            "description": "Deducted from purchased credit."
+                          }
+                        ]
+                      },
+                      "preservedCredit": {
+                        "allOf": [
+                          {
+                            "$ref": "#/components/schemas/Money"
+                          },
+                          {
+                            "nullable": true,
+                            "description": "Deducted from preserved credit."
+                          }
+                        ]
+                      }
+                    },
+                    "required": [
+                      "monthlyCredit",
+                      "purchasedCredit",
+                      "preservedCredit"
+                    ],
+                    "description": "Where the charge was paid from. Null figures are not known: the session is pending or held, or billing did not record that part."
+                  }
+                },
+                "required": [
+                  "quantity",
+                  "unit",
+                  "rate",
+                  "charged",
+                  "paidFrom"
+                ],
+                "description": "Browser running time."
+              }
+            },
+            "required": [
+              "byopBandwidth",
+              "driverNetworkBandwidth",
+              "thirdPartyBandwidth",
+              "platformFeeBandwidth",
+              "browserHours"
+            ]
+          }
+        },
+        "required": [
+          "sessionId",
+          "orgId",
+          "status",
+          "statusDetail",
+          "billedAt",
+          "browserSeconds",
+          "network",
+          "charged",
+          "paidFrom",
+          "deductedFromCredit",
+          "categories"
+        ],
+        "example": {
+          "sessionId": "9301676abe8b49a98d0331666332ae05",
+          "orgId": "org_01KNRFX3833MCT6CX3R9AWR4Z8",
+          "status": "settled",
+          "statusDetail": "Charged.",
+          "billedAt": "2026-11-27T21:14:00.431Z",
+          "browserSeconds": 1095.56,
+          "network": "driver",
+          "charged": {
+            "cents": 500,
+            "dollars": 5
+          },
+          "paidFrom": {
+            "monthlyCredit": {
+              "cents": 120,
+              "dollars": 1.2
+            },
+            "purchasedCredit": {
+              "cents": 380,
+              "dollars": 3.8
+            },
+            "preservedCredit": {
+              "cents": 0,
+              "dollars": 0
+            }
+          },
+          "deductedFromCredit": {
+            "cents": 380,
+            "dollars": 3.8
+          },
+          "categories": {
+            "byopBandwidth": {
+              "quantity": 0,
+              "unit": "MB",
+              "rate": null,
+              "charged": {
+                "cents": 0,
+                "dollars": 0
+              },
+              "paidFrom": {
+                "monthlyCredit": {
+                  "cents": 0,
+                  "dollars": 0
+                },
+                "purchasedCredit": {
+                  "cents": 0,
+                  "dollars": 0
+                },
+                "preservedCredit": {
+                  "cents": 0,
+                  "dollars": 0
+                }
+              }
+            },
+            "driverNetworkBandwidth": {
+              "quantity": 1024,
+              "unit": "MB",
+              "rate": {
+                "cents": 500,
+                "dollars": 5,
+                "per": {
+                  "quantity": 1024,
+                  "unit": "MB"
+                }
+              },
+              "charged": {
+                "cents": 500,
+                "dollars": 5
+              },
+              "paidFrom": {
+                "monthlyCredit": {
+                  "cents": 120,
+                  "dollars": 1.2
+                },
+                "purchasedCredit": {
+                  "cents": 380,
+                  "dollars": 3.8
+                },
+                "preservedCredit": {
+                  "cents": 0,
+                  "dollars": 0
+                }
+              }
+            },
+            "thirdPartyBandwidth": {
+              "quantity": 0,
+              "unit": "MB",
+              "rate": null,
+              "charged": {
+                "cents": 0,
+                "dollars": 0
+              },
+              "paidFrom": {
+                "monthlyCredit": {
+                  "cents": 0,
+                  "dollars": 0
+                },
+                "purchasedCredit": {
+                  "cents": 0,
+                  "dollars": 0
+                },
+                "preservedCredit": {
+                  "cents": 0,
+                  "dollars": 0
+                }
+              }
+            },
+            "platformFeeBandwidth": {
+              "quantity": 1024,
+              "unit": "MB",
+              "rate": {
+                "cents": 0,
+                "dollars": 0,
+                "per": {
+                  "quantity": 1024,
+                  "unit": "MB"
+                }
+              },
+              "charged": {
+                "cents": 0,
+                "dollars": 0
+              },
+              "paidFrom": {
+                "monthlyCredit": {
+                  "cents": 0,
+                  "dollars": 0
+                },
+                "purchasedCredit": {
+                  "cents": 0,
+                  "dollars": 0
+                },
+                "preservedCredit": {
+                  "cents": 0,
+                  "dollars": 0
+                }
+              }
+            },
+            "browserHours": {
+              "quantity": 0.30432,
+              "unit": "hours",
+              "rate": {
+                "cents": 0,
+                "dollars": 0,
+                "per": {
+                  "quantity": 1,
+                  "unit": "hours"
+                }
+              },
+              "charged": {
+                "cents": 0,
+                "dollars": 0
+              },
+              "paidFrom": {
+                "monthlyCredit": {
+                  "cents": 0,
+                  "dollars": 0
+                },
+                "purchasedCredit": {
+                  "cents": 0,
+                  "dollars": 0
+                },
+                "preservedCredit": {
+                  "cents": 0,
+                  "dollars": 0
+                }
+              }
+            }
+          }
+        }
+      },
+      "SessionCostList": {
+        "type": "object",
+        "properties": {
+          "sessions": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SessionCost"
+            },
+            "description": "Newest first."
+          },
+          "nextCursor": {
+            "type": "string",
+            "nullable": true,
+            "description": "Pass as `cursor` for the next page; null on the last page."
+          }
+        },
+        "required": [
+          "sessions",
+          "nextCursor"
+        ],
+        "example": {
+          "sessions": [
+            {
+              "sessionId": "9301676abe8b49a98d0331666332ae05",
+              "orgId": "org_01KNRFX3833MCT6CX3R9AWR4Z8",
+              "status": "settled",
+              "statusDetail": "Charged.",
+              "billedAt": "2026-11-27T21:14:00.431Z",
+              "browserSeconds": 1095.56,
+              "network": "driver",
+              "charged": {
+                "cents": 500,
+                "dollars": 5
+              },
+              "paidFrom": {
+                "monthlyCredit": {
+                  "cents": 120,
+                  "dollars": 1.2
+                },
+                "purchasedCredit": {
+                  "cents": 380,
+                  "dollars": 3.8
+                },
+                "preservedCredit": {
+                  "cents": 0,
+                  "dollars": 0
+                }
+              },
+              "deductedFromCredit": {
+                "cents": 380,
+                "dollars": 3.8
+              },
+              "categories": {
+                "byopBandwidth": {
+                  "quantity": 0,
+                  "unit": "MB",
+                  "rate": null,
+                  "charged": {
+                    "cents": 0,
+                    "dollars": 0
+                  },
+                  "paidFrom": {
+                    "monthlyCredit": {
+                      "cents": 0,
+                      "dollars": 0
+                    },
+                    "purchasedCredit": {
+                      "cents": 0,
+                      "dollars": 0
+                    },
+                    "preservedCredit": {
+                      "cents": 0,
+                      "dollars": 0
+                    }
+                  }
+                },
+                "driverNetworkBandwidth": {
+                  "quantity": 1024,
+                  "unit": "MB",
+                  "rate": {
+                    "cents": 500,
+                    "dollars": 5,
+                    "per": {
+                      "quantity": 1024,
+                      "unit": "MB"
+                    }
+                  },
+                  "charged": {
+                    "cents": 500,
+                    "dollars": 5
+                  },
+                  "paidFrom": {
+                    "monthlyCredit": {
+                      "cents": 120,
+                      "dollars": 1.2
+                    },
+                    "purchasedCredit": {
+                      "cents": 380,
+                      "dollars": 3.8
+                    },
+                    "preservedCredit": {
+                      "cents": 0,
+                      "dollars": 0
+                    }
+                  }
+                },
+                "thirdPartyBandwidth": {
+                  "quantity": 0,
+                  "unit": "MB",
+                  "rate": null,
+                  "charged": {
+                    "cents": 0,
+                    "dollars": 0
+                  },
+                  "paidFrom": {
+                    "monthlyCredit": {
+                      "cents": 0,
+                      "dollars": 0
+                    },
+                    "purchasedCredit": {
+                      "cents": 0,
+                      "dollars": 0
+                    },
+                    "preservedCredit": {
+                      "cents": 0,
+                      "dollars": 0
+                    }
+                  }
+                },
+                "platformFeeBandwidth": {
+                  "quantity": 1024,
+                  "unit": "MB",
+                  "rate": {
+                    "cents": 0,
+                    "dollars": 0,
+                    "per": {
+                      "quantity": 1024,
+                      "unit": "MB"
+                    }
+                  },
+                  "charged": {
+                    "cents": 0,
+                    "dollars": 0
+                  },
+                  "paidFrom": {
+                    "monthlyCredit": {
+                      "cents": 0,
+                      "dollars": 0
+                    },
+                    "purchasedCredit": {
+                      "cents": 0,
+                      "dollars": 0
+                    },
+                    "preservedCredit": {
+                      "cents": 0,
+                      "dollars": 0
+                    }
+                  }
+                },
+                "browserHours": {
+                  "quantity": 0.30432,
+                  "unit": "hours",
+                  "rate": {
+                    "cents": 0,
+                    "dollars": 0,
+                    "per": {
+                      "quantity": 1,
+                      "unit": "hours"
+                    }
+                  },
+                  "charged": {
+                    "cents": 0,
+                    "dollars": 0
+                  },
+                  "paidFrom": {
+                    "monthlyCredit": {
+                      "cents": 0,
+                      "dollars": 0
+                    },
+                    "purchasedCredit": {
+                      "cents": 0,
+                      "dollars": 0
+                    },
+                    "preservedCredit": {
+                      "cents": 0,
+                      "dollars": 0
+                    }
+                  }
+                }
+              }
+            }
+          ],
+          "nextCursor": "1795689240431~S:9301676abe8b49a98d0331666332ae05"
+        }
       }
     },
     "parameters": {}
@@ -1750,6 +3041,285 @@
         "tags": [
           "Account"
         ]
+      }
+    },
+    "/v1/billing/balance": {
+      "get": {
+        "tags": [
+          "Billing"
+        ],
+        "summary": "Get credit balance",
+        "description": "Your workspace's spendable credit: the plan's monthly credit (spent first, resets monthly), then purchased credit, then preserved credit, with the plan name and its concurrency and session-length limits. These are the figures the dashboard's Billing page shows.",
+        "security": [
+          {
+            "Bearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Your workspace's credit balance.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Balance"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BillingError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid token.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BillingError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "`no_billing_workspace`: the API key does not belong to a workspace.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BillingError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "`balance_unavailable`: the workspace is not billed with monthly credit yet.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BillingError"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "Billing could not answer.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BillingError"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Billing is not configured on this gateway.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BillingError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/billing/sessions": {
+      "get": {
+        "tags": [
+          "Billing"
+        ],
+        "summary": "List session costs",
+        "description": "What each session cost, newest first, broken into the five price categories, with what monthly, purchased and preserved credit paid. These are billing's own records, the same ones the dashboard's Billing activity shows; nothing is recomputed. Sessions billed before the workspace moved to monthly-credit billing are not listed.",
+        "security": [
+          {
+            "Bearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100,
+              "default": 25,
+              "description": "Sessions per page, 1 to 100."
+            },
+            "required": false,
+            "description": "Sessions per page, 1 to 100.",
+            "name": "limit",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 512,
+              "description": "`nextCursor` from the previous page."
+            },
+            "required": false,
+            "description": "`nextCursor` from the previous page.",
+            "name": "cursor",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "One page of session costs.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SessionCostList"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BillingError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid token.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BillingError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "`no_billing_workspace`: the API key does not belong to a workspace.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BillingError"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "Billing could not answer.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BillingError"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Billing is not configured on this gateway.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BillingError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/billing/sessions/{sessionId}": {
+      "get": {
+        "tags": [
+          "Billing"
+        ],
+        "summary": "Get one session's cost",
+        "description": "One session's cost in the same shape as the list. A session is billed shortly after it stops; until then this answers 404 `session_not_billed`.",
+        "security": [
+          {
+            "Bearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_-]{1,128}$",
+              "description": "The session ID returned when the session was created.",
+              "example": "9301676abe8b49a98d0331666332ae05"
+            },
+            "required": true,
+            "description": "The session ID returned when the session was created.",
+            "name": "sessionId",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The session's cost.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SessionCost"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BillingError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid token.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BillingError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "`session_not_billed`: your workspace has no billing record for this session (still running, not yet billed, billed before the workspace moved to monthly-credit billing, or not yours). `no_billing_workspace`: the API key does not belong to a workspace.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BillingError"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "Billing could not answer.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BillingError"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Billing is not configured on this gateway.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BillingError"
+                }
+              }
+            }
+          }
+        }
       }
     },
     "/v1/browser/extensions": {
@@ -4489,6 +6059,9 @@
     },
     {
       "name": "Account"
+    },
+    {
+      "name": "Billing"
     },
     {
       "name": "Extensions"

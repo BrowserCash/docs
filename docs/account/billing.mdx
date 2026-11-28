@@ -53,6 +53,144 @@ curl https://api.driver.dev/v1/account/billing -H "Authorization: Bearer $DRIVER
 
 Use it for usage in your own tooling, or to stop launching before you hit the limit. Amounts are cents; `millicents` fields are for exact arithmetic (1000 millicents = 1 cent).
 
+## Credit balance
+
+`GET /v1/billing/balance` returns what your workspace can spend, in the order it is spent: the plan's **monthly credit** (granted each period, resets on `resetsAt`, does not roll over), then **purchased credit** (top-ups), then **preserved credit** (carried over from earlier billing). Purchased and preserved credit never expire. These are the figures on the dashboard's Billing page.
+
+<CodeGroup>
+```bash cURL
+curl https://api.driver.dev/v1/billing/balance -H "Authorization: Bearer $DRIVER_API_KEY"
+```
+```typescript TypeScript
+const balance = await fetch("https://api.driver.dev/v1/billing/balance", { headers }).then((r) => r.json());
+```
+```python Python
+balance = requests.get("https://api.driver.dev/v1/billing/balance", headers=headers).json()
+```
+</CodeGroup>
+
+```json
+{
+  "plan": { "name": "Advanced" },
+  "status": "active",
+  "monthlyCredit": {
+    "remaining": { "cents": 3125.5, "dollars": 31.255 },
+    "granted": { "cents": 4900, "dollars": 49 },
+    "resetsAt": "2026-12-14T09:20:08.000Z"
+  },
+  "purchasedCredit": { "cents": 2500, "dollars": 25 },
+  "preservedCredit": { "cents": 0, "dollars": 0 },
+  "totalSpendable": { "cents": 5625.5, "dollars": 56.255 },
+  "limits": { "concurrentBrowsers": 20, "maxSessionSeconds": 3600 }
+}
+```
+
+Every amount is given in both cents and dollars. Cents can hold fractions because bandwidth is charged per MB. `totalSpendable` is monthly credit remaining plus purchased and preserved credit. An account that is not yet billed with monthly credit answers `409` with `code: "balance_unavailable"`; use `GET /v1/account/billing` there. A key that does not belong to a workspace answers `404` with `code: "no_billing_workspace"`.
+
+## Session costs
+
+`GET /v1/billing/sessions` lists what each session cost, newest first. `GET /v1/billing/sessions/{sessionId}` returns one. The figures are billing's own records, the same ones the dashboard's Billing activity shows. The API does not recompute them, so the API and the dashboard always agree.
+
+Each session breaks its cost into five categories:
+
+| Category | Field | Unit | Standard rate |
+|---|---|---|---|
+| Your own proxy (BYOP) bandwidth | `byopBandwidth` | MB | $5.00 per 1,024 MB |
+| Driver network bandwidth | `driverNetworkBandwidth` | MB | $5.00 per 1,024 MB |
+| Third-party network bandwidth | `thirdPartyBandwidth` | MB | $5.00 per 1,024 MB |
+| Platform fee bandwidth | `platformFeeBandwidth` | MB | $0 |
+| Browser hours | `browserHours` | hours | $0 |
+
+A session's traffic goes through one network, so only one of the three network categories has usage. The platform fee and browser hours apply to every session. Each category gives the `quantity` used, the `rate` billing applied, what it `charged`, and `paidFrom`: what monthly credit covered and what purchased or preserved credit paid. A category the session did not use shows quantity `0`, rate `null` and a zero charge. Custom plans can have other rates, and the response always shows the rate that was applied.
+
+<CodeGroup>
+```bash cURL
+curl "https://api.driver.dev/v1/billing/sessions?limit=25" -H "Authorization: Bearer $DRIVER_API_KEY"
+curl "https://api.driver.dev/v1/billing/sessions/9301676abe8b49a98d0331666332ae05" -H "Authorization: Bearer $DRIVER_API_KEY"
+```
+```typescript TypeScript
+let cursor: string | null = null;
+do {
+  const qs = new URLSearchParams({ limit: "100", ...(cursor ? { cursor } : {}) });
+  const page = await fetch(`https://api.driver.dev/v1/billing/sessions?${qs}`, { headers }).then((r) => r.json());
+  for (const s of page.sessions) console.log(s.sessionId, s.status, s.charged?.cents);
+  cursor = page.nextCursor;
+} while (cursor);
+```
+```python Python
+cursor = None
+while True:
+    params = {"limit": 100, **({"cursor": cursor} if cursor else {})}
+    page = requests.get("https://api.driver.dev/v1/billing/sessions", headers=headers, params=params).json()
+    for s in page["sessions"]:
+        print(s["sessionId"], s["status"], (s["charged"] or {}).get("cents"))
+    cursor = page["nextCursor"]
+    if not cursor:
+        break
+```
+</CodeGroup>
+
+This session's 1,024 MB on the Driver network cost $5.00. Monthly credit covered $1.20 of it and purchased credit paid the remaining $3.80:
+
+```json
+{
+  "sessions": [
+    {
+      "sessionId": "9301676abe8b49a98d0331666332ae05",
+      "orgId": "org_01KNRFX3833MCT6CX3R9AWR4Z8",
+      "status": "settled",
+      "statusDetail": "Charged.",
+      "billedAt": "2026-11-27T21:14:00.431Z",
+      "browserSeconds": 1095.56,
+      "network": "driver",
+      "charged": { "cents": 500, "dollars": 5 },
+      "paidFrom": {
+        "monthlyCredit": { "cents": 120, "dollars": 1.2 },
+        "purchasedCredit": { "cents": 380, "dollars": 3.8 },
+        "preservedCredit": { "cents": 0, "dollars": 0 }
+      },
+      "deductedFromCredit": { "cents": 380, "dollars": 3.8 },
+      "categories": {
+        "byopBandwidth": { "quantity": 0, "unit": "MB", "rate": null, "charged": { "cents": 0, "dollars": 0 }, "paidFrom": { "monthlyCredit": { "cents": 0, "dollars": 0 }, "purchasedCredit": { "cents": 0, "dollars": 0 }, "preservedCredit": { "cents": 0, "dollars": 0 } } },
+        "driverNetworkBandwidth": {
+          "quantity": 1024, "unit": "MB",
+          "rate": { "cents": 500, "dollars": 5, "per": { "quantity": 1024, "unit": "MB" } },
+          "charged": { "cents": 500, "dollars": 5 },
+          "paidFrom": { "monthlyCredit": { "cents": 120, "dollars": 1.2 }, "purchasedCredit": { "cents": 380, "dollars": 3.8 }, "preservedCredit": { "cents": 0, "dollars": 0 } }
+        },
+        "thirdPartyBandwidth": { "quantity": 0, "unit": "MB", "rate": null, "charged": { "cents": 0, "dollars": 0 }, "paidFrom": { "monthlyCredit": { "cents": 0, "dollars": 0 }, "purchasedCredit": { "cents": 0, "dollars": 0 }, "preservedCredit": { "cents": 0, "dollars": 0 } } },
+        "platformFeeBandwidth": {
+          "quantity": 1024, "unit": "MB",
+          "rate": { "cents": 0, "dollars": 0, "per": { "quantity": 1024, "unit": "MB" } },
+          "charged": { "cents": 0, "dollars": 0 },
+          "paidFrom": { "monthlyCredit": { "cents": 0, "dollars": 0 }, "purchasedCredit": { "cents": 0, "dollars": 0 }, "preservedCredit": { "cents": 0, "dollars": 0 } }
+        },
+        "browserHours": {
+          "quantity": 0.30432, "unit": "hours",
+          "rate": { "cents": 0, "dollars": 0, "per": { "quantity": 1, "unit": "hours" } },
+          "charged": { "cents": 0, "dollars": 0 },
+          "paidFrom": { "monthlyCredit": { "cents": 0, "dollars": 0 }, "purchasedCredit": { "cents": 0, "dollars": 0 }, "preservedCredit": { "cents": 0, "dollars": 0 } }
+        }
+      }
+    }
+  ],
+  "nextCursor": "1795689240431~S:9301676abe8b49a98d0331666332ae05"
+}
+```
+
+`charged` is the session's full cost at the plan's rates, including any part monthly credit covered. `deductedFromCredit` is the purchased and preserved credit it took, which the dashboard shows as "Deducted from credits". `limit` is 1 to 100 (default 25). Pass `nextCursor` back as `cursor` until it is `null`. A workspace with no billed sessions gets `{ "sessions": [], "nextCursor": null }`.
+
+`status` tells you which figures are final. A figure that is not known yet is `null`, never `0`:
+
+| Status | Meaning | Figures |
+|---|---|---|
+| `settled` | Charged. | All present. |
+| `pending` | Billing received the session and is still pricing it. | Usage is present. `charged`, `rate` and `paidFrom` are `null`. |
+| `held` | Chargeable usage that has not been deducted yet. Driver is reviewing it, and nothing is owed until it settles. | `charged` is present. `paidFrom` and `deductedFromCredit` are `null`. |
+| `written_off` | Driver decided not to charge it. Nothing is owed. | `charged` is `null`. |
+
+A session is billed shortly after it stops. Until then, and for any session that is not in your workspace, the single-session call answers `404` with `code: "session_not_billed"`. Sessions billed before your workspace moved to monthly-credit billing are not listed; the dashboard shows those from the earlier ledger. You only ever see your own workspace: the workspace comes from the API key, and the endpoints take no org parameter.
+
 ## Where to change things
 
 Plan changes, credits, auto top-up, invoices and the card on file are under **Billing** in the [dashboard](https://app.driver.dev/settings/billing). There's no API for payments.

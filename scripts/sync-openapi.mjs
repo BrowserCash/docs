@@ -24,6 +24,7 @@ const tagFor = (path) => path.startsWith('/v1/browser/session') ? 'Sessions'
   : path.startsWith('/v1/browser/profile') ? 'Profiles'
   : path.startsWith('/v1/browser/extensions') ? 'Extensions'
   : path.startsWith('/v1/account') ? 'Account'
+  : path.startsWith('/v1/billing') ? 'Billing'
   : path.startsWith('/v1/teracrawl') ? 'Scrape and search'
   : 'Other'
 const summaries = {
