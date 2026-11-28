@@ -1,19 +1,31 @@
 ---
 title: "Billing"
-description: "Sessions are metered by bandwidth against the workspace's credits. Two endpoints expose balance and plan."
+description: "Monthly credit, purchased credit and preserved credit, the five price categories, and the endpoints for balance and per-session cost."
 ---
 
-Driver bills on **bandwidth**: bytes a session moves, metered per megabyte against the workspace's credits. A plan includes a monthly allowance and a concurrency limit; usage past the allowance draws on purchased credits. A session that moves no bytes costs nothing but holds a concurrency slot until it stops.
+Every plan includes **monthly credit equal to its price**. Usage is priced in cents and taken from credit in a fixed order:
 
-| Plan | Price | Included bandwidth | Concurrent browsers |
-|---|---|---|---|
-| Free | $0 | 1,024 MB | 5 |
-| Advanced | $49 / month | 10,240 MB | 30 |
-| Scale | $129 / month | 51,200 MB | 100 |
+1. **Monthly credit**, granted each month. It is spent first, resets on your plan's monthly date, and does not roll over.
+2. **Purchased credit** (top-ups). It never expires.
+3. **Preserved credit**, carried over from earlier billing. It never expires.
 
-Bandwidth is $5.00 per 1,024 MB, and a plan's allowance is granted as credits at that rate: $5.00 on Free,
-$50.00 on Advanced, $250.00 on Scale. Scale's credits are worth more than its price, which is the volume deal.
-Included credits expire at the end of the period; purchased credits roll over.
+| Plan | Price | Monthly credit | Concurrent browsers | Longest session |
+|---|---|---|---|---|
+| Free | $0 | $5.00 | 5 | 60 minutes |
+| Advanced | $49 / month | $49.00 | 30 | 60 minutes |
+| Scale | $129 / month | $129.00 | 100 | 60 minutes |
+
+A session's usage falls into five price categories:
+
+| Category | Unit | Rate |
+|---|---|---|
+| Your own proxy (BYOP) bandwidth | MB | $5.00 per 1,024 MB |
+| Driver network bandwidth | MB | $5.00 per 1,024 MB |
+| Third-party network bandwidth | MB | $5.00 per 1,024 MB |
+| Platform fee bandwidth | MB | $0 |
+| Browser hours | hours | $0 |
+
+A session's traffic goes through one network, so it uses one of the three network categories. The platform fee and browser hours apply to every session. At these rates, monthly credit pays for 1,024 MB on Free, 10,035 MB on Advanced and 26,419 MB on Scale. Usage past it is paid from purchased credit, then preserved credit. A session that moves no bytes costs nothing, but it holds a concurrency slot until it stops. Custom plans can have other rates. [Session costs](#session-costs) shows the rate applied to each session.
 
 Cost control is short sessions, stopped when the job is done. `duration` on create caps what a forgotten session can cost. Warm browsers in a [pool](/docs/sessions/pools) aren't billed and hold no slot; a browser becomes a billed, counted session when acquired, and the lease timeout caps how long it can be held.
 
@@ -81,7 +93,7 @@ balance = requests.get("https://api.driver.dev/v1/billing/balance", headers=head
   "purchasedCredit": { "cents": 2500, "dollars": 25 },
   "preservedCredit": { "cents": 0, "dollars": 0 },
   "totalSpendable": { "cents": 5625.5, "dollars": 56.255 },
-  "limits": { "concurrentBrowsers": 20, "maxSessionSeconds": 3600 }
+  "limits": { "concurrentBrowsers": 30, "maxSessionSeconds": 3600 }
 }
 ```
 
@@ -91,17 +103,7 @@ Every amount is given in both cents and dollars. Cents can hold fractions becaus
 
 `GET /v1/billing/sessions` lists what each session cost, newest first. `GET /v1/billing/sessions/{sessionId}` returns one. The figures are billing's own records, the same ones the dashboard's Billing activity shows. The API does not recompute them, so the API and the dashboard always agree.
 
-Each session breaks its cost into five categories:
-
-| Category | Field | Unit | Standard rate |
-|---|---|---|---|
-| Your own proxy (BYOP) bandwidth | `byopBandwidth` | MB | $5.00 per 1,024 MB |
-| Driver network bandwidth | `driverNetworkBandwidth` | MB | $5.00 per 1,024 MB |
-| Third-party network bandwidth | `thirdPartyBandwidth` | MB | $5.00 per 1,024 MB |
-| Platform fee bandwidth | `platformFeeBandwidth` | MB | $0 |
-| Browser hours | `browserHours` | hours | $0 |
-
-A session's traffic goes through one network, so only one of the three network categories has usage. The platform fee and browser hours apply to every session. Each category gives the `quantity` used, the `rate` billing applied, what it `charged`, and `paidFrom`: what monthly credit covered and what purchased or preserved credit paid. A category the session did not use shows quantity `0`, rate `null` and a zero charge. Custom plans can have other rates, and the response always shows the rate that was applied.
+Each session breaks its cost into the five price categories in the table at the top of this page (`byopBandwidth`, `driverNetworkBandwidth`, `thirdPartyBandwidth`, `platformFeeBandwidth`, `browserHours`). Each category gives the `quantity` used, the `rate` billing applied, what it `charged`, and `paidFrom`: what monthly credit covered and what purchased or preserved credit paid. A category the session did not use shows quantity `0`, rate `null` and a zero charge. Custom plans can have other rates, and the response always shows the rate that was applied.
 
 <CodeGroup>
 ```bash cURL

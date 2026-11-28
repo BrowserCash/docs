@@ -404,7 +404,7 @@
             "dollars": 56.255
           },
           "limits": {
-            "concurrentBrowsers": 20,
+            "concurrentBrowsers": 30,
             "maxSessionSeconds": 3600
           }
         }
