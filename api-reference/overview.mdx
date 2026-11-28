@@ -23,6 +23,7 @@ Authorization: Bearer $DRIVER_API_KEY
 - Identifiers go in the query string (`?sessionId=…`, `?profileName=…`), not the path. Extensions and pools are the exception (`/v1/browser/pools/{poolId}`).
 - Errors are `{ "error": "message" }` with a meaningful HTTP status. The create call's `503` also carries a `code`. Pools answer `409` for state conflicts: duplicate name, over the warm cap, nothing ready, active leases. See [Errors](/docs/sessions/errors).
 - Session timestamps are ISO 8601. Billing periods are Unix epoch milliseconds (fields ending in `_ms`, plus the subscription period bounds). Money is cents, or millicents where exactness matters. Bandwidth is bytes on sessions and megabytes on billing.
+- The `/v1/billing` endpoints use camelCase fields, ISO 8601 times, and money as `{ "cents", "dollars" }` (cents can hold fractions: bandwidth is charged per MB). Their errors also carry a `code`.
 - Unknown fields in the create body are a `400`. The update call ignores them.
 - Create answers `200` with the session. Extension upload and pool create answer `201`.
 
@@ -35,6 +36,7 @@ Authorization: Bearer $DRIVER_API_KEY
 | Profiles | `GET /v1/browser/profiles`, `DELETE /v1/browser/profile` |
 | Network | `GET /v1/network/ips` (dedicated IPs) |
 | Account | `GET /v1/account/balance`, `GET /v1/account/billing` |
+| Billing | `GET /v1/billing/balance`, `GET /v1/billing/sessions`, `GET /v1/billing/sessions/{sessionId}` |
 | Extensions | `POST/GET /v1/browser/extensions`, `GET/PUT/DELETE /v1/browser/extensions/{extensionId}` |
 
 ## Source of truth

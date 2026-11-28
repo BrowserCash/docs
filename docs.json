@@ -150,6 +150,15 @@
             ]
           },
           {
+            "group": "Billing",
+            "openapi": "api-reference/openapi.json",
+            "pages": [
+              "GET /v1/billing/balance",
+              "GET /v1/billing/sessions",
+              "GET /v1/billing/sessions/{sessionId}"
+            ]
+          },
+          {
             "group": "Extensions",
             "openapi": "api-reference/openapi.json",
             "pages": [
