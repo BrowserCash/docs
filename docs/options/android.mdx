@@ -19,7 +19,7 @@ session = create_session(type="hosted_android", duration=600)
 ```
 </CodeGroup>
 
-Connect to `cdpUrl` as you would to any session. It points at `android.driver.dev` and, like every `cdpUrl`, is a credential.
+Connect to `cdpUrl` as you would to any session. It points at `android.driver.dev` and, like every `cdpUrl`, is a credential. It has the form `wss://android.driver.dev/cdp/<slot>/devtools/browser?t=<token>`, with no browser ID after `/devtools/browser`, because that is how Chrome for Android names its browser endpoint. The host serves only that WebSocket, not `/json/version`, so pass `cdpUrl` itself as the WebSocket endpoint: `chromium.connectOverCDP(cdpUrl)` in Playwright, `puppeteer.connect({ browserWSEndpoint: cdpUrl })` in Puppeteer.
 
 ## The profile is fixed
 
