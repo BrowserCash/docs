@@ -1,6 +1,6 @@
 ---
 title: "Browser types"
-description: "type picks the browser class: hosted by default, plus two stealth variants."
+description: "type picks the browser class: hosted by default, two stealth variants, and Android."
 ---
 
 `type` on [create](/docs/sessions/create) picks which Chrome serves the session. Leave it out unless a site gives you a reason.
@@ -10,6 +10,7 @@ description: "type picks the browser class: hosted by default, plus two stealth 
 | `hosted` (default) | Real Chrome on a hosted machine, native behaviour. | Almost everything. |
 | `hosted_stealth` | Same browser, conservative stealth policy. | A site challenges the default and you want the smallest change. |
 | `hosted_privacy` | Same browser, aggressive stealth policy. | Hostile targets. Try `hosted_stealth` first; more masking isn't always better. |
+| `hosted_android` | Chromium for Android on a US phone profile, graphics drawn by a real phone's GPU. Enabled per workspace. | Sites you need to see as a phone does. See [Android browsers](/docs/options/android). |
 
 <CodeGroup>
 ```json Request
@@ -33,5 +34,6 @@ The policies change how the browser answers certain probes. `hosted_stealth` rar
 
 ## Related
 
+- [Android browsers](/docs/options/android): the fixed phone profile and what it accepts
 - [Location](/docs/options/location): country, timezone and language
 - [Proxies](/docs/options/proxies): your own egress

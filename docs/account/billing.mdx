@@ -27,6 +27,8 @@ A session's usage falls into five price categories:
 
 A session's traffic goes through one network, so it uses one of the three network categories. The platform fee and browser hours apply to every session. At these rates, monthly credit pays for 1,024 MB on Free, 10,035 MB on Advanced and 26,419 MB on Scale. Usage past it is paid from purchased credit, then preserved credit. A session that moves no bytes costs nothing, but it holds a concurrency slot until it stops. Custom plans can have other rates. [Session costs](#session-costs) shows the rate applied to each session.
 
+An [Android session](/docs/options/android) pays the platform fee and its network's rate like any other session, without browser hours. Its bandwidth and time are also recorded on two Android lines, Android bandwidth (MB) and Android browser hours, which cost $0 today.
+
 Cost control is short sessions, stopped when the job is done. `duration` on create caps what a forgotten session can cost. Warm browsers in a [pool](/docs/sessions/pools) aren't billed and hold no slot; a browser becomes a billed, counted session when acquired, and the lease timeout caps how long it can be held.
 
 [Dedicated IPs](/docs/options/proxies#dedicated-ips) are the one thing not paid in credits: a subscription line on

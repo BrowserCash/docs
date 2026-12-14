@@ -1,0 +1,53 @@
+---
+title: "Android browsers"
+description: "type hosted_android runs Chrome for Android on a phone profile, with graphics drawn by a real phone's GPU."
+---
+
+`type: "hosted_android"` on [create](/docs/sessions/create) gives you Chromium for Android instead of desktop Chrome. Pages see a phone: an Android user agent, a touch screen and a phone-sized viewport. WebGL, canvas and WebGPU are drawn by the GPU of a physical Android phone, so graphics readings come from real mobile hardware.
+
+Android browsers are enabled per workspace. Ask Driver to turn them on for yours. Until then, creating one returns `403` with `code: "android_not_enabled"`.
+
+<CodeGroup>
+```json Request
+{ "type": "hosted_android", "duration": 600 }
+```
+```typescript TypeScript
+const session = await createSession({ type: "hosted_android", duration: 600 });
+```
+```python Python
+session = create_session(type="hosted_android", duration=600)
+```
+</CodeGroup>
+
+Connect to `cdpUrl` as you would to any session. It points at `android.driver.dev` and, like every `cdpUrl`, is a credential.
+
+## The profile is fixed
+
+Every Android browser is a US phone: language `en-US`, timezone `America/New_York`. Each session starts from clean browser data.
+
+| Field | On an Android session |
+| --- | --- |
+| `url`, `duration`, `note`, `nodeId`, `browserCheck` | Work as on desktop. |
+| `proxyUrl` | Must exit in the US. See [Network](#network). |
+| `country` | Omit it, or send `US`. |
+| `timezone`, `language` | Omit them, or send `America/New_York` and `en-US`. |
+| `profile`, `extensionIds`, `adblock`, `captchaSolver`, `windowSize`, `displaySize` | Refused with `400`. |
+
+Android browsers aren't available in [pools](/docs/sessions/pools), and they don't record a HAR: `GET /v1/browser/session/har` answers `409` with `code: "har_not_supported"`.
+
+## Network
+
+An Android session always connects through a US SOCKS5 exit, never from the machine it runs on.
+
+- **No `proxyUrl`:** Driver's US network, with a New York exit.
+- **Your own `socks5://` URL:** Driver geolocates its exit before launch, as on [Proxies](/docs/options/proxies#location-coherence), and refuses an exit outside the US with `400`.
+- **`dedicated://…`:** the address must be in the US.
+
+## Cost
+
+An Android session pays for bandwidth at the same rates as any other session: the platform fee plus the rate of the network it used. See [Billing](/docs/account/billing). Its bandwidth and browser time are also recorded on two Android lines, which cost $0 today. Browser hours don't apply to Android sessions.
+
+## Related
+
+- [Browser types](/docs/options/browser-types): the desktop browser classes
+- [Proxies](/docs/options/proxies): your own egress
