@@ -8,8 +8,21 @@ description: "type hosted_android runs Chrome for Android on a phone profile, wi
 Android browsers are enabled per workspace. Ask Driver to turn them on for yours. Until then, creating one returns `403` with `code: "android_not_enabled"`.
 
 <CodeGroup>
-```json Request
-{ "type": "hosted_android", "duration": 600 }
+```bash cURL
+curl -X POST https://api.driver.dev/v1/browser/session \
+  -H "Authorization: Bearer $DRIVER_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{ "type": "hosted_android", "duration": 600 }'
+```
+```json Response
+{
+  "sessionId": "3f9c2a7e5b1d4c8e9a6b0d2f4e7c1a35",
+  "status": "active",
+  "cdpUrl": "wss://android.driver.dev/cdp/rr1/devtools/browser?t=…",
+  "createdAt": "2026-12-19T09:00:00.000Z",
+  "stoppedAt": null,
+  "note": null
+}
 ```
 ```typescript TypeScript
 const session = await createSession({ type: "hosted_android", duration: 600 });
@@ -21,6 +34,15 @@ session = create_session(type="hosted_android", duration=600)
 
 Connect to `cdpUrl` as you would to any session. It points at `android.driver.dev` and, like every `cdpUrl`, is a credential. It has the form `wss://android.driver.dev/cdp/<slot>/devtools/browser?t=<token>`, with no browser ID after `/devtools/browser`, because that is how Chrome for Android names its browser endpoint. The host serves only that WebSocket, not `/json/version`, so pass `cdpUrl` itself as the WebSocket endpoint: `chromium.connectOverCDP(cdpUrl)` in Playwright, `puppeteer.connect({ browserWSEndpoint: cdpUrl })` in Puppeteer.
 
+Stop it the same way as any session, in a `finally`. The stop ends billing, and the phone is wiped before anyone else uses it.
+
+```bash
+curl -X DELETE "https://api.driver.dev/v1/browser/session?sessionId=$SESSION_ID" \
+  -H "Authorization: Bearer $DRIVER_API_KEY"
+```
+
+It returns `{ "success": true }`, also for a session that already ended. See [Lifecycle](/docs/sessions/lifecycle#stop-a-session).
+
 ## The profile is fixed
 
 Every Android browser is a US phone: language `en-US`, timezone `America/New_York`. Each session starts from clean browser data.
@@ -31,9 +53,23 @@ Every Android browser is a US phone: language `en-US`, timezone `America/New_Yor
 | `proxyUrl` | Must exit in the US. See [Network](#network). |
 | `country` | Omit it, or send `US`. |
 | `timezone`, `language` | Omit them, or send `America/New_York` and `en-US`. |
-| `profile`, `extensionIds`, `adblock`, `captchaSolver`, `windowSize`, `displaySize` | Refused with `400`. |
+| `profile`, `extensionIds`, `adblock`, `captchaSolver`, `windowSize`, `displaySize`, `disableCookieExtension` | Refused with `400`. |
 
 Android browsers aren't available in [pools](/docs/sessions/pools), and they don't record a HAR: `GET /v1/browser/session/har` answers `409` with `code: "har_not_supported"`.
+
+## Errors
+
+These come on top of the [usual errors](/docs/sessions/errors).
+
+| Status | Body | What to do |
+| --- | --- | --- |
+| `400` | Names the field, for example `disableCookieExtension is not supported for hosted_android sessions`. | Drop the field, or send the fixed value. |
+| `403` | `code: "android_not_enabled"`: Android browsers aren't on for this workspace. | Ask Driver to enable them. Don't retry. |
+| `403` | `code: "android_requires_autumn_billing"`: the workspace isn't on current billing yet. | Ask Driver. Don't retry. |
+| `503` | `code: "browser_capacity_unavailable"`, with `Retry-After: 2`: every Android phone is busy. | Back off from 2 seconds with jitter, cap the attempts, then report. |
+| `503` | `code: "android_access_unavailable"`, with `Retry-After: 2`: Driver couldn't confirm the workspace's access just now. | Retry as for capacity. |
+
+A `503` starts nothing and costs nothing, so there's nothing to stop.
 
 ## Uploads and downloads
 
