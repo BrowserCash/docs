@@ -68,6 +68,7 @@
             "group": "Session options",
             "pages": [
               "docs/options/browser-types",
+              "docs/options/android",
               "docs/options/location",
               "docs/options/countries",
               "docs/options/window-size",

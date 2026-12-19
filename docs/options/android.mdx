@@ -1,0 +1,106 @@
+---
+title: "Android browsers"
+description: "type hosted_android runs Chrome for Android on a phone profile, with graphics drawn by a real phone's GPU."
+---
+
+`type: "hosted_android"` on [create](/docs/sessions/create) gives you Chromium for Android instead of desktop Chrome. Pages see a phone: an Android user agent, a touch screen and a phone-sized viewport. WebGL, canvas and WebGPU are drawn by the GPU of a physical Android phone, so graphics readings come from real mobile hardware.
+
+Android browsers are enabled per workspace. Ask Driver to turn them on for yours. Until then, creating one returns `403` with `code: "android_not_enabled"`.
+
+<CodeGroup>
+```bash cURL
+curl -X POST https://api.driver.dev/v1/browser/session \
+  -H "Authorization: Bearer $DRIVER_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{ "type": "hosted_android", "duration": 600 }'
+```
+```json Response
+{
+  "sessionId": "3f9c2a7e5b1d4c8e9a6b0d2f4e7c1a35",
+  "status": "active",
+  "cdpUrl": "wss://android.driver.dev/cdp/rr1/devtools/browser?t=…",
+  "createdAt": "2026-12-19T09:00:00.000Z",
+  "stoppedAt": null,
+  "note": null
+}
+```
+```typescript TypeScript
+const session = await createSession({ type: "hosted_android", duration: 600 });
+```
+```python Python
+session = create_session(type="hosted_android", duration=600)
+```
+</CodeGroup>
+
+Connect to `cdpUrl` as you would to any session. It points at `android.driver.dev` and, like every `cdpUrl`, is a credential. It has the form `wss://android.driver.dev/cdp/<slot>/devtools/browser?t=<token>`, with no browser ID after `/devtools/browser`, because that is how Chrome for Android names its browser endpoint. The host serves only that WebSocket, not `/json/version`, so pass `cdpUrl` itself as the WebSocket endpoint: `chromium.connectOverCDP(cdpUrl)` in Playwright, `puppeteer.connect({ browserWSEndpoint: cdpUrl })` in Puppeteer.
+
+Stop it the same way as any session, in a `finally`. The stop ends billing, and the phone is wiped before anyone else uses it.
+
+```bash
+curl -X DELETE "https://api.driver.dev/v1/browser/session?sessionId=$SESSION_ID" \
+  -H "Authorization: Bearer $DRIVER_API_KEY"
+```
+
+It returns `{ "success": true }`, also for a session that already ended. See [Lifecycle](/docs/sessions/lifecycle#stop-a-session).
+
+## The profile is fixed
+
+Every Android browser is a US phone: language `en-US`, timezone `America/New_York`. Each session starts from clean browser data.
+
+| Field | On an Android session |
+| --- | --- |
+| `url`, `duration`, `note`, `nodeId`, `browserCheck` | Work as on desktop. |
+| `proxyUrl` | Must exit in the US. See [Network](#network). |
+| `country` | Omit it, or send `US`. |
+| `timezone`, `language` | Omit them, or send `America/New_York` and `en-US`. |
+| `profile`, `extensionIds`, `adblock`, `captchaSolver`, `windowSize`, `displaySize`, `disableCookieExtension` | Refused with `400`. |
+
+Android browsers aren't available in [pools](/docs/sessions/pools), and they don't record a HAR: `GET /v1/browser/session/har` answers `409` with `code: "har_not_supported"`.
+
+## Errors
+
+These come on top of the [usual errors](/docs/sessions/errors).
+
+| Status | Body | What to do |
+| --- | --- | --- |
+| `400` | Names the field, for example `disableCookieExtension is not supported for hosted_android sessions`. | Drop the field, or send the fixed value. |
+| `403` | `code: "android_not_enabled"`: Android browsers aren't on for this workspace. | Ask Driver to enable them. Don't retry. |
+| `403` | `code: "android_requires_autumn_billing"`: the workspace isn't on current billing yet. | Ask Driver. Don't retry. |
+| `503` | `code: "browser_capacity_unavailable"`, with `Retry-After: 2`: every Android phone is busy. | Back off from 2 seconds with jitter, cap the attempts, then report. |
+| `503` | `code: "android_access_unavailable"`, with `Retry-After: 2`: Driver couldn't confirm the workspace's access just now. | Retry as for capacity. |
+
+A `503` starts nothing and costs nothing, so there's nothing to stop.
+
+## Uploads and downloads
+
+The phone can't read files on your machine, and nothing it saves reaches your machine. Playwright, Puppeteer and raw CDP otherwise work as on desktop, with two exceptions:
+
+- **Uploads:** Playwright's `setInputFiles` works, because it sends the file's contents. Puppeteer's `uploadFile` and `FileChooser.accept` are refused: they send paths on your machine, which the phone can't open.
+- **Downloads:** Playwright's `download` event fires, but `saveAs` fails, because Playwright copies the file from a local folder the phone never writes to. Read the bytes in the page instead:
+
+```typescript
+const download = await page.waitForEvent("download");
+const base64 = await page.evaluate(async (url) => {
+  const bytes = new Uint8Array(await (await fetch(url)).arrayBuffer());
+  let binary = "";
+  for (const byte of bytes) binary += String.fromCharCode(byte);
+  return btoa(binary);
+}, download.url());
+```
+
+## Network
+
+An Android session always connects through a US SOCKS5 exit, never from the machine it runs on.
+
+- **No `proxyUrl`:** Driver's US network, with a New York exit.
+- **Your own `socks5://` URL:** Driver geolocates its exit before launch, as on [Proxies](/docs/options/proxies#location-coherence), and refuses an exit outside the US with `400`.
+- **`dedicated://…`:** the address must be in the US.
+
+## Cost
+
+An Android session pays for bandwidth at the same rates as any other session: the platform fee plus the rate of the network it used. See [Billing](/docs/account/billing). Its bandwidth and browser time are also recorded on two Android lines, which cost $0 today. Browser hours don't apply to Android sessions.
+
+## Related
+
+- [Browser types](/docs/options/browser-types): the desktop browser classes
+- [Proxies](/docs/options/proxies): your own egress
