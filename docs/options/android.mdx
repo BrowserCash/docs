@@ -18,7 +18,8 @@ curl -X POST https://api.driver.dev/v1/browser/session \
 {
   "sessionId": "3f9c2a7e5b1d4c8e9a6b0d2f4e7c1a35",
   "status": "active",
-  "cdpUrl": "wss://android.driver.dev/cdp/rr1/devtools/browser?t=…",
+  "servedBy": "android-moto-g-play-2026",
+  "cdpUrl": "wss://do-ric1-1.lex-milan.driver.dev/v1/consumer/3f9c2a7e5b1d4c8e9a6b0d2f4e7c1a35/devtools/browser",
   "createdAt": "2026-12-19T09:00:00.000Z",
   "stoppedAt": null,
   "note": null
@@ -32,7 +33,7 @@ session = create_session(type="hosted_android", duration=600)
 ```
 </CodeGroup>
 
-Connect to `cdpUrl` as you would to any session. It points at `android.driver.dev` and, like every `cdpUrl`, is a credential. It has the form `wss://android.driver.dev/cdp/<slot>/devtools/browser?t=<token>`, with no browser ID after `/devtools/browser`, because that is how Chrome for Android names its browser endpoint. The host serves only that WebSocket, not `/json/version`, so pass `cdpUrl` itself as the WebSocket endpoint: `chromium.connectOverCDP(cdpUrl)` in Playwright, `puppeteer.connect({ browserWSEndpoint: cdpUrl })` in Puppeteer.
+Connect to `cdpUrl` as you would to any session. Like every `cdpUrl`, it is a credential: the session ID in it is the secret. It has the form `wss://do-ric1-1.lex-milan.driver.dev/v1/consumer/<sessionId>/devtools/browser`, with no browser ID after `/devtools/browser`, because that is how Chrome for Android names its browser endpoint. Page targets are reachable at `/devtools/page/<targetId>` on the same host. The host serves only these WebSockets: `/json/version` and every other HTTP path return `404`. So pass `cdpUrl` itself as the WebSocket endpoint: `chromium.connectOverCDP(cdpUrl)` in Playwright, `puppeteer.connect({ browserWSEndpoint: cdpUrl })` in Puppeteer.
 
 Stop it the same way as any session, in a `finally`. The stop ends billing, and the phone is wiped before anyone else uses it.
 
@@ -43,13 +44,36 @@ curl -X DELETE "https://api.driver.dev/v1/browser/session?sessionId=$SESSION_ID"
 
 It returns `{ "success": true }`, also for a session that already ended. See [Lifecycle](/docs/sessions/lifecycle#stop-a-session).
 
+## Pick a model
+
+Send a phone model's ID as `nodeId` to get that model. Leave `nodeId` out to get whichever model has a free phone. A model's ID stays the same as Driver updates its Chrome and Android builds.
+
+| Model | `nodeId` |
+| --- | --- |
+| Moto G (2025) | `android-moto-g-2025` |
+| Moto G Play (2026) | `android-moto-g-play-2026` |
+| TCL T513V | `android-t513v` |
+
+```bash
+curl -X POST https://api.driver.dev/v1/browser/session \
+  -H "Authorization: Bearer $DRIVER_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{ "type": "hosted_android", "nodeId": "android-moto-g-play-2026", "duration": 600 }'
+```
+
+The session's `servedBy` is the model's ID, so you can see which model you got.
+{/* CONFIRM servedBy equals the model nodeId on the first real session after cutover. Remove this comment before publishing. */}
+
+A named model never falls back to another one. If every phone of that model is busy, or the ID isn't in the table above, create returns `503` with `code: "browser_capacity_unavailable"` and `Retry-After: 2`. Check the ID before you retry, because an unknown ID never succeeds. Send a model ID only with `type: "hosted_android"`.
+
 ## The profile is fixed
 
 Every Android browser is a US phone: language `en-US`, timezone `America/New_York`. Each session starts from clean browser data.
 
 | Field | On an Android session |
 | --- | --- |
-| `url`, `duration`, `note`, `nodeId`, `browserCheck` | Work as on desktop. |
+| `url`, `duration`, `note`, `browserCheck` | Work as on desktop. |
+| `nodeId` | Picks the phone model. See [Pick a model](#pick-a-model). |
 | `proxyUrl` | Must exit in the US. See [Network](#network). |
 | `country` | Omit it, or send `US`. |
 | `timezone`, `language` | Omit them, or send `America/New_York` and `en-US`. |
