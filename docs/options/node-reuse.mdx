@@ -28,4 +28,6 @@ again = create_session(nodeId=first["servedBy"])
 - `nodeId` overrides `country` and `type`. You get that machine, wherever it is.
 - If the machine is busy or gone, the request fails. No fallback to another machine.
 
+On an [Android session](/docs/options/android#pick-a-model), `nodeId` names a phone model, such as `android-moto-g-play-2026`, rather than one machine.
+
 For most workloads leave `nodeId` out and let placement pick a machine in the country you asked for.
