@@ -33,7 +33,7 @@ session = create_session(type="hosted_android", duration=600)
 ```
 </CodeGroup>
 
-Connect to `cdpUrl` as you would to any session. Like every `cdpUrl`, it is a credential: the session ID in it is the secret. It has the form `wss://do-ric1-1.lex-milan.driver.dev/v1/consumer/<sessionId>/devtools/browser`, with no browser ID after `/devtools/browser`, because that is how Chrome for Android names its browser endpoint. Page targets are reachable at `/devtools/page/<targetId>` on the same host. The host serves only these WebSockets: `/json/version` and every other HTTP path return `404`. So pass `cdpUrl` itself as the WebSocket endpoint: `chromium.connectOverCDP(cdpUrl)` in Playwright, `puppeteer.connect({ browserWSEndpoint: cdpUrl })` in Puppeteer.
+Connect to `cdpUrl` as you would to any session. Like every `cdpUrl`, it is a credential: the session ID in it is the secret. It looks like `wss://do-ric1-1.lex-milan.driver.dev/v1/consumer/<sessionId>/devtools/browser`, with no browser ID after `/devtools/browser`, because that is how Chrome for Android names its browser endpoint. Pass `cdpUrl` itself as the WebSocket endpoint instead of discovering one through `/json/version`: `chromium.connectOverCDP(cdpUrl)` in Playwright, `puppeteer.connect({ browserWSEndpoint: cdpUrl })` in Puppeteer.
 
 Stop it the same way as any session, in a `finally`. The stop ends billing, and the phone is wiped before anyone else uses it.
 
@@ -43,6 +43,8 @@ curl -X DELETE "https://api.driver.dev/v1/browser/session?sessionId=$SESSION_ID"
 ```
 
 It returns `{ "success": true }`, also for a session that already ended. See [Lifecycle](/docs/sessions/lifecycle#stop-a-session).
+
+Once a session has stopped, its `cdpUrl` no longer connects. Every request to it gets HTTP `502`, not `404` or `410`, so treat a `502` on a session you stopped as ended and don't retry it.
 
 ## Pick a model
 
@@ -62,7 +64,6 @@ curl -X POST https://api.driver.dev/v1/browser/session \
 ```
 
 The session's `servedBy` is the model's ID, so you can see which model you got.
-{/* CONFIRM servedBy equals the model nodeId on the first real session after cutover. Remove this comment before publishing. */}
 
 A named model never falls back to another one. If every phone of that model is busy, or the ID isn't in the table above, create returns `503` with `code: "browser_capacity_unavailable"` and `Retry-After: 2`. Check the ID before you retry, because an unknown ID never succeeds. Send a model ID only with `type: "hosted_android"`.
 
