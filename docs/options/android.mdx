@@ -67,17 +67,29 @@ The session's `servedBy` is the model's ID, so you can see which model you got.
 
 A named model never falls back to another one. If every phone of that model is busy, or the ID isn't in the table above, create returns `503` with `code: "browser_capacity_unavailable"` and `Retry-After: 2`. Check the ID before you retry, because an unknown ID never succeeds. Send a model ID only with `type: "hosted_android"`.
 
-## The profile is fixed
+## Choose a region
 
-Every Android browser is a US phone: language `en-US`, timezone `America/New_York`. Each session starts from clean browser data.
+By default, Chrome uses a US exit, `en-US` and `America/New_York`. To request an Indonesian exit with Jakarta time and Indonesian as the browser language, send this body to `POST /v1/browser/session`:
+
+```json
+{
+  "type": "hosted_android",
+  "country": "ID",
+  "timezone": "Asia/Jakarta",
+  "language": "id-ID"
+}
+```
+
+Each session starts with clean browser data. The language and timezone apply to that session only.
 
 | Field | On an Android session |
 | --- | --- |
 | `url`, `duration`, `note`, `browserCheck` | Work as on desktop. |
 | `nodeId` | Picks the phone model. See [Pick a model](#pick-a-model). |
-| `proxyUrl` | Must exit in the US. See [Network](#network). |
-| `country` | Omit it, or send `US`. |
-| `timezone`, `language` | Omit them, or send `America/New_York` and `en-US`. |
+| `proxyUrl` | Optional. See [Network](#network). |
+| `country` | Two-letter exit country. If you supply a proxy, its exit must match. |
+| `timezone` | IANA timezone listed for that country, such as `Asia/Jakarta`. |
+| `language` | BCP-47 language tag, such as `id-ID`. Defaults to the country's primary language. |
 | `profile`, `extensionIds`, `adblock`, `captchaSolver`, `windowSize`, `displaySize`, `disableCookieExtension` | Refused with `400`. |
 
 Android browsers aren't available in [pools](/docs/sessions/pools), and they don't record a HAR: `GET /v1/browser/session/har` answers `409` with `code: "har_not_supported"`.
@@ -88,7 +100,7 @@ These come on top of the [usual errors](/docs/sessions/errors).
 
 | Status | Body | What to do |
 | --- | --- | --- |
-| `400` | Names the field, for example `disableCookieExtension is not supported for hosted_android sessions`. | Drop the field, or send the fixed value. |
+| `400` | Names the invalid field or a proxy exit that doesn't match the country. | Remove unsupported fields or correct the region or proxy. |
 | `403` | `code: "android_not_enabled"`: Android browsers aren't on for this workspace. | Ask Driver to enable them. Don't retry. |
 | `403` | `code: "android_requires_autumn_billing"`: the workspace isn't on current billing yet. | Ask Driver. Don't retry. |
 | `503` | `code: "browser_capacity_unavailable"`, with `Retry-After: 2`: every Android phone is busy. | Back off from 2 seconds with jitter, cap the attempts, then report. |
@@ -115,11 +127,13 @@ const base64 = await page.evaluate(async (url) => {
 
 ## Network
 
-An Android session always connects through a US SOCKS5 exit, never from the machine it runs on.
+Only Chrome uses the selected proxy. Other apps keep the device's own network connection.
 
-- **No `proxyUrl`:** Driver's US network, with a New York exit.
-- **Your own `socks5://` URL:** Driver geolocates its exit before launch, as on [Proxies](/docs/options/proxies#location-coherence), and refuses an exit outside the US with `400`.
-- **`dedicated://…`:** the address must be in the US.
+- Omit `proxyUrl` to use Driver's own network in the US and Canada or a third-party network elsewhere, including Indonesia.
+- Supply a `socks5://` URL to use your own proxy. Driver checks the exit before launch even if you set both `timezone` and `language`.
+- Supply a `dedicated://…` address to use a dedicated IP from your workspace.
+
+If you supply a proxy or dedicated IP and omit `country`, Driver uses the exit country. A conflicting `country` returns `400`.
 
 ## Cost
 
