@@ -1744,7 +1744,7 @@
                       "hosted_android"
                     ],
                     "default": "hosted",
-                    "description": "Browser execution class. hosted is the native browser, hosted_stealth applies the conservative stealth policy, and hosted_privacy the aggressive one. hosted_android is Chromium on an Android phone profile (US English, America/New_York), available to workspaces Driver has enabled; it takes url, proxyUrl, duration, note and browserCheck, always connects through a US SOCKS5 exit, and refuses profile, extensionIds, adblock, captchaSolver, windowSize, displaySize, disableCookieExtension and any other country, timezone or language. Defaults to hosted.",
+                    "description": "Browser execution class. hosted is the native browser, hosted_stealth applies the conservative stealth policy, and hosted_privacy the aggressive one. hosted_android is Chromium on an Android phone profile for enabled workspaces. It accepts country, timezone, language, url, proxyUrl, duration, note and browserCheck. Only Chrome uses the selected exit. Android always checks a supplied SOCKS5 exit against the requested country, even with explicit locale settings. Defaults to hosted.",
                     "example": "hosted_privacy"
                   },
                   "url": {
@@ -1779,7 +1779,7 @@
                     "type": "string",
                     "minLength": 2,
                     "maxLength": 64,
-                    "description": "BCP-47 browser language listed for the selected country. US sessions accept only en-US and omit both language launch fields so the browser uses its built-in en-US default. For other countries, Driver deterministically chooses the likely primary language the browser supports. Hosted sessions provision matching TTS when available; otherwise Web Speech is disabled for coherence.",
+                    "description": "BCP-47 browser language. Android uses the guest system locale and defaults to the primary language for the selected country. Chrome requires a language listed for the country, uses en-US for US sessions and provisions matching TTS where available.",
                     "example": "en-US"
                   },
                   "duration": {
