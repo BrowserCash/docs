@@ -127,7 +127,9 @@ const base64 = await page.evaluate(async (url) => {
 
 ## Network
 
-Only Chrome uses the selected proxy. Other apps keep the device's own network connection.
+Only Chrome uses the selected proxy. Other apps, including Google Play services, use the device's own IP. For example, Chrome can exit in Indonesia while Google services connect from the US. The proxy does not set the device's physical location, so the browser's Geolocation API may report a different location.
+
+On Driver's managed US and Canadian networks, `timezone` sets the phone's clock but does not select an exit city. For example, a session with `America/Los_Angeles` can still have a New York IP. If you need a particular city, supply a proxy that exits there.
 
 - Omit `proxyUrl` to use Driver's own network in the US and Canada or a third-party network elsewhere, including Indonesia.
 - Supply a `socks5://` URL to use your own proxy. Driver checks the exit before launch even if you set both `timezone` and `language`.
