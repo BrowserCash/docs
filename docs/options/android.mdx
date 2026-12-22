@@ -65,7 +65,7 @@ curl -X POST https://api.driver.dev/v1/browser/session \
 
 The session's `servedBy` is the model's ID, so you can see which model you got.
 
-A named model never falls back to another one. If every phone of that model is busy, or the ID isn't in the table above, create returns `503` with `code: "browser_capacity_unavailable"` and `Retry-After: 2`. Check the ID before you retry, because an unknown ID never succeeds. Send a model ID only with `type: "hosted_android"`.
+A named model never falls back to another one. If every phone of that model is busy, or the ID isn't in the table above, create returns `503` with `code: "android_capacity_unavailable"` and `Retry-After: 10`. Check the ID before you retry, because an unknown ID never succeeds. Send a model ID only with `type: "hosted_android"`.
 
 ## Choose a region
 
@@ -103,7 +103,7 @@ These come on top of the [usual errors](/docs/sessions/errors).
 | `400` | Names the invalid field or a proxy exit that doesn't match the country. | Remove unsupported fields or correct the region or proxy. |
 | `403` | `code: "android_not_enabled"`: Android browsers aren't on for this workspace. | Ask Driver to enable them. Don't retry. |
 | `403` | `code: "android_requires_autumn_billing"`: the workspace isn't on current billing yet. | Ask Driver. Don't retry. |
-| `503` | `code: "browser_capacity_unavailable"`, with `Retry-After: 2`: every Android phone is busy. | Back off from 2 seconds with jitter, cap the attempts, then report. |
+| `503` | `code: "android_capacity_unavailable"`, error `No Android device available right now, retry shortly`, with `Retry-After: 10`: every Android phone is busy. | Wait `Retry-After` seconds, back off with jitter, cap the attempts, then report. |
 | `503` | `code: "android_access_unavailable"`, with `Retry-After: 2`: Driver couldn't confirm the workspace's access just now. | Retry as for capacity. |
 
 A `503` starts nothing and costs nothing, so there's nothing to stop.
